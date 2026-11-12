@@ -1,0 +1,57 @@
+{
+	"folders": [
+		{
+			"path": ".",
+			"name": "root",
+			"folder_exclude_patterns": [
+				".git",
+				".hg",
+				".svn",
+				"CVS",
+				"node_modules",
+				"vendor",
+				".env",
+				"env",
+				".venv",
+				"venv",
+				".env.bak",
+				"env.bak",
+				".venv.bak",
+				"venv.bak",
+				"ENV",
+				"__pycache__",
+				".ruff_cache",
+				"*.egg-info",
+			],
+			"follow_symlinks": true,
+		},
+	],
+	"settings": {
+		// "default_encoding": "UTF-8",
+		// "default_line_ending": "unix",
+		"detect_indentation": true,
+		// "ensure_newline_at_eof_on_save": true,
+		"show_definitions": false,
+		"show_line_endings": true,
+		// "tab_size": 2,
+		// "translate_tabs_to_spaces": false,
+		// "trim_trailing_white_space_on_save": "all",
+		"use_tab_stops": true,
+		"word_wrap": true,
+
+		/* LSP */
+		"lsp_format_on_save": true,
+		"lsp_code_actions_on_save": {
+			"source.fixAll.json": false,
+			"source.fixAll.yaml": true,
+		},
+
+		"LSP": {
+		},
+
+		"project_syntaxes": [
+		],
+	},
+
+	"debugger_configurations": [],
+}

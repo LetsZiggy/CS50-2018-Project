@@ -1,0 +1,19 @@
+#$schema: 'https://taskfile.dev/schema.json'
+
+version: '3'
+
+silent: true
+
+tasks:
+  fix:prettier:
+    desc: task fix:prettier -- [<GLOB>?]
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}
+        if [ -z '{{.CLI_ARGS}}' ]; then
+          pnpm dlx prettier --config {{.TASKFILE_DIR}}/prettier.config.js --ignore-path {{.TASKFILE_DIR}}/.prettierignore --write {{.TASKFILE_DIR}}
+        else
+          pnpm dlx prettier --config {{.TASKFILE_DIR}}/prettier.config.js --ignore-path {{.TASKFILE_DIR}}/.prettierignore --write {{.CLI_ARGS}}
+        fi
+        cd "$CURRENT_DIR"
