@@ -1,0 +1,12 @@
+#$schema: 'https://json.schemastore.org/sqlc-2.0.json'
+
+version: '2'
+
+sql:
+  - engine: 'sqlite'
+    queries: 'sql/queries'
+    schema: 'sql/migrations'
+    gen:
+      go:
+        package: 'orm'
+        out: 'orm'

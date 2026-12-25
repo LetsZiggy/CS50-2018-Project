@@ -1,0 +1,108 @@
+#:schema https://json.schemastore.org/any.json
+
+# Working directory
+# . or absolute path, please note that the directories following must be under root.
+root = "."
+tmp_dir = "tmp"
+testdata_dir = "testdata"
+
+# Remove to not load any files whatsoever
+# Non-existing files are safely ignored
+#env_files = [".env"]
+
+[build]
+# Array of commands to run before each build.
+pre_cmd = [
+	"sqlc generate",
+]
+# Just plain old shell command. You could use `make` as well.
+cmd = "go build -o ./tmp/server ." # -gcflags='all=-N -l'
+# Array of commands to run after ^C.
+post_cmd = [
+	"pnpm dlx prettier --config ../prettier.config.js --ignore-path ../.prettierignore --write .",
+	"gotmplfmt -w ./static/html/",
+]
+
+# Binary file yields from 'cmd', will be deprecated soon, recommend using entrypoint.
+#bin = ""
+# Entrypoint binary relative to root. First item is the executable, more items are default arguments.
+#entrypoint = ["./tmp/server"]
+# Customize binary, can setup environment variables when run your app.
+full_bin = "AIR='9000' ./tmp/server"
+# Add additional arguments when running binary (bin/full_bin). Will run './tmp/main hello world'.
+#args_bin = [] # https://github.com/air-verse/air#runtime-arguments
+
+# Watch these filename extensions.
+include_ext = ["go", "tpl", "tmpl", "html", "css", "js"]
+# Ignore these filename extensions or directories.
+exclude_dir = ["assets", "certs", "node_modules", "orm", "testdata", "tmp", "vendor"]
+# Watch these directories if you specified.
+#include_dir = []
+# Exclude files.
+#exclude_file = []
+# Watch these files.
+#include_file = []
+# Exclude specific regular expressions.
+exclude_regex = ["_test\\.go"]
+# Exclude unchanged files.
+exclude_unchanged = false
+# Follow symlink for directories
+follow_symlink = true
+
+# This log file is placed in your tmp_dir.
+log = "build-errors.log"
+
+# Poll files for changes instead of using fsnotify.
+poll = false
+# Poll interval (defaults to the minimum interval of 500ms).
+poll_interval = 1000 # ms
+
+# It's not necessary to trigger build each time file changes if it's too frequent.
+delay = 10000 # ms
+# Delay after sending Interrupt signal
+kill_delay = 500 # ms
+# Rerun binary or not
+rerun = true
+# Delay after each execution
+rerun_delay = 500 # ms
+# Send Interrupt signal before killing process (ignored on Windows; uses TASKKILL)
+send_interrupt = false
+# Stop running old binary when build errors occur.
+stop_on_error = true
+
+[color]
+# Customize each part's color. If no color found, use the raw app log.
+app = ""
+build = "yellow"
+main = "magenta"
+runner = "green"
+watcher = "cyan"
+
+[log]
+# Only show main log (silences watcher, build, runner)
+main_only = false
+# silence all logs produced by air
+silent = false
+# Show log time
+time = true
+
+[misc]
+# Delete tmp directory on exit
+clean_on_exit = false
+
+[proxy]
+# Enable live-reloading on the browser.
+enabled = true
+# Listen on loopback by default. Use "0.0.0.0" only for trusted networks.
+bind = "127.0.0.1"
+app_port = 8080
+proxy_port = 9000
+# Timeout in milliseconds for waiting for the app to start and become available.
+# Useful when your app has slow startup time (e.g., database connections, config loading).
+# The proxy will retry connecting to your app for this duration before giving up.
+# Default is 5000ms (5 seconds). Increase this if you see "unable to reach app" errors.
+app_start_timeout = 5000 # ms
+
+[screen]
+clear_on_rebuild = true
+keep_scroll = false

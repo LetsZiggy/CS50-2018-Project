@@ -144,3 +144,160 @@ tasks:
         cd {{.TASKFILE_DIR}}/echo
         sqlc generate
         cd "$CURRENT_DIR"
+
+  upgrade-go-version:
+    desc: task upgrade-go-version
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}/echo
+        go mod edit -go=$(sed -E -e 's/.*go([0-9]+\.[0-9]+\.[0-9]+).*/\1/' <<< $(go version))
+        echo "go.mod" && cat {{.TASKFILE_DIR}}/echo/go.mod | sed -n '3p' | sed -E -e 's/go ([0-9]+\.[0-9]+\.[0-9]+)/v\1/'
+        cd "$CURRENT_DIR"
+
+  get:pepper:
+    desc: task get:pepper
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}/pepper-generator
+        if ! [ -d '{{.TASKFILE_DIR}}/echo/tmp' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo/tmp'; fi
+        PEPPER=$(go run . --length=128 --count=25 --include-special=TRUE)
+        (echo -e "$PEPPER" | sed -E -z -e 's/^(.*)\n+$/\1/') > {{.TASKFILE_DIR}}/echo/tmp/pepper-list.txt
+        (echo -e "$PEPPER" | tr -d "\n")                     > {{.TASKFILE_DIR}}/echo/tmp/pepper-string.txt
+        cd "$CURRENT_DIR"
+
+  get:resources:
+    desc: task get:resources
+    cmds:
+      - |
+        ### -------------------- get local epoch/version -------------------- ###
+        if ! [ -d '{{.TASKFILE_DIR}}/echo/static' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo/static'; fi
+        if ! [ -d '{{.TASKFILE_DIR}}/echo/static/css' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo/static/css'; fi
+        if ! [ -d '{{.TASKFILE_DIR}}/echo/static/js' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo/static/js'; fi
+        EPOCH_RAW=$(sed -E -z -e 's,.*// \-\- STATIC\-RESOURCES::START \-\- //(.*)// \-\- STATIC\-RESOURCES::END \-\- //.*,\1,' {{.TASKFILE_DIR}}/echo/main.go)
+
+        ### --- https://cdn.jsdelivr.net/npm/unpoly@*.*.*/unpoly.{css,js} --- ###
+        EPOCH=$(sed -E -z -e 's,.*// unpoly::(v[0-9]+\.[0-9]+\.[0-9]+).*,\1,' <<< "$EPOCH_RAW")
+        CURL_EPOCH=$(curl https://github.com/unpoly/unpoly/tags | grep -P -z -o -e 'Link">v[^<]+</a>' | grep -P -z -o -e 'v[^<]+' | tr -d '\0' | sed -E -z -e 's/([a-z0-9])v/\1 v/g' -e 's/^(v[0-9]+\.[0-9]+\.[0-9]+) .*|^.*[a-z]+[0-9]+ (v[0-9]+\.[0-9]+\.[0-9]+) ?.*/\1\2/')
+        if [ "$CURL_EPOCH" != "$EPOCH" ]; then
+          if [ -f '{{.TASKFILE_DIR}}/echo/static/css/unpoly.css' ]; then rm -f {{.TASKFILE_DIR}}/echo/static/css/unpoly.css; fi
+          if [ -f '{{.TASKFILE_DIR}}/echo/static/js/unpoly.js' ]; then rm -f {{.TASKFILE_DIR}}/echo/static/js/unpoly.js; fi
+          wget -O {{.TASKFILE_DIR}}/echo/static/css/unpoly.min.css "https://cdn.jsdelivr.net/npm/unpoly@${CURL_EPOCH:1}/unpoly.min.css"
+          wget -O {{.TASKFILE_DIR}}/echo/static/js/unpoly.min.js "https://cdn.jsdelivr.net/npm/unpoly@${CURL_EPOCH:1}/unpoly.min.js"
+          wget -O {{.TASKFILE_DIR}}/echo/static/js/unpoly.min.js.map "https://cdn.jsdelivr.net/npm/unpoly@${CURL_EPOCH:1}/unpoly.min.js.map"
+          sed -E -i -z -e "s,(.*// unpoly::)v[0-9]+\.[0-9]+\.[0-9]+(.*),\1$CURL_EPOCH\2," {{.TASKFILE_DIR}}/echo/main.go
+        fi
+
+  get:tailwindcss:
+    desc: task get:tailwindcss -- [<"init">?]
+    cmds:
+      - |
+        ### ---------- create `tailwind.css` ---------- ###
+        if [ '{{.CLI_ARGS}}' == 'init' ]; then
+          if ! [ -f '{{.TASKFILE_DIR}}/echo/tailwind.css' ]; then
+            touch {{.TASKFILE_DIR}}/echo/tailwind.css
+          fi
+          echo -e '/**\n * last_checked: 0\n * binary_version: v0.0.0\n */\n\n@import "tailwindcss";\n@plugin "@tailwindcss/forms" {\n  strategy: "class";\n}\n@plugin "@tailwindcss/typography";\n' > {{.TASKFILE_DIR}}/echo/tailwind.css
+        fi
+
+        ### --------- get local epoch/version --------- ###
+        STALE_EPOCH=$(( $(date +%s) - 604800 ))
+        LAST_CHECKED=$(sed -E -z -e 's,^.*\n \* last_checked: ([0-9]+)\n.*$,\1,' {{.TASKFILE_DIR}}/echo/tailwind.css)
+        LOCAL_VERSION=$(sed -E -z -e 's,^.*\n \* binary_version: (v[0-9]+\.[0-9]+\.[0-9]+)\n.*$,\1,' {{.TASKFILE_DIR}}/echo/tailwind.css)
+
+        ### --- stale after 604800 seconds (7 days) --- ###
+        if [ "$LAST_CHECKED" -lt "$STALE_EPOCH" ]; then
+          GITHUB_VERSION=$(curl https://github.com/tailwindlabs/tailwindcss/releases | sed -E -z -e 's,(v[0-9]+\.[0-9]+\.[0-9]+).*$,\1,' -e 's,^.*(v[0-9]+\.[0-9]+\.[0-9]+),\1,')
+
+          ### ----- check if latest binary version ----- ###
+          if [ "$LOCAL_VERSION" != "$GITHUB_VERSION" ]; then
+            LOCAL_VERSION="$GITHUB_VERSION"
+
+            ### -------- update tailwind.css `binary_version` --------- ###
+            sed -E -i -z -e "s,^(.*\n \* binary_version: )v[0-9]+\.[0-9]+\.[0-9]+(\n.*)$,\1$LOCAL_VERSION\2," {{.TASKFILE_DIR}}/echo/tailwind.css
+
+            ### ----------- remove old tailwindcss binaries ----------- ###
+            find {{.TASKFILE_DIR}}/echo/tmp -type f -name "tailwindcss-*.bin" -exec rm -rf '{}' \+;
+
+            ### --- download new tailwindcss binary if binary stale --- ###
+            wget -O "{{.TASKFILE_DIR}}/echo/tmp/tailwindcss-$LOCAL_VERSION.bin" "https://github.com/tailwindlabs/tailwindcss/releases/download/$LOCAL_VERSION/tailwindcss-linux-x64"
+            chmod 755 "{{.TASKFILE_DIR}}/echo/tmp/tailwindcss-$LOCAL_VERSION.bin"
+
+            ### ------------ update 'pre_cmd' in .air.toml ------------ ###
+            sed -E -i -z -e "s|(.*[\r\n]\t\"tmp/tailwindcss-)v[0-9]+\.[0-9]+\.[0-9]+(.bin -i tailwind.css -o static/styles.css\",[\r\n].*)|\1$LOCAL_VERSION\2|" {{.TASKFILE_DIR}}/echo/.air.toml
+          fi
+
+          ### --- update tailwind.css `last_checked` --- ###
+          sed -E -i -z -e "s,^(.*\n \* last_checked: )[0-9]+(\n.*)$,\1$(date +%s)\2," {{.TASKFILE_DIR}}/echo/tailwind.css
+        fi
+
+  generate:css:
+    desc: task generate:css
+    cmds:
+      - task: get:tailwindcss
+      - |
+        LOCAL_VERSION=$(sed -E -z -e 's,^.*\n \* binary_version: (v[0-9]+\.[0-9]+\.[0-9]+)\n.*$,\1,' {{.TASKFILE_DIR}}/echo/tailwind.css)
+        "{{.TASKFILE_DIR}}/echo/tmp/tailwindcss-$LOCAL_VERSION.bin" -i {{.TASKFILE_DIR}}/echo/tailwind.css -o {{.TASKFILE_DIR}}/echo/static/styles.css
+
+  fix:template:
+    desc: task fix:template
+    cmds:
+      - |
+        gotmplfmt -w {{.TASKFILE_DIR}}/echo/static/html/
+
+  server:init:
+    desc: task server:init -- [<"init">?]
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}
+        if ! [ -d '{{.TASKFILE_DIR}}/echo' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo'; fi
+        if ! [ -d '{{.TASKFILE_DIR}}/echo/certs' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo/certs'; fi
+        cd {{.TASKFILE_DIR}}/echo/certs
+
+        ### ---- command check ----- ###
+        command -v mkcert >/dev/null 2>&1 \
+        || { echo >&2 "mkcert not installed"; exit 1; }
+
+        ### --- install local ca --- ###
+        if [ '{{.CLI_ARGS}}' == 'init' ]; then
+          mkcert -install
+        fi
+
+        ### ------ ssl certs ------- ###
+        if ! [ -f '{{.TASKFILE_DIR}}/echo/certs/cert.pem' ]; then rm -f {{.TASKFILE_DIR}}/echo/certs/cert.pem; fi
+        if ! [ -f '{{.TASKFILE_DIR}}/echo/certs/key.pem' ]; then rm -f {{.TASKFILE_DIR}}/echo/certs/key.pem; fi
+        mkcert -key-file key.pem -cert-file cert.pem localhost 127.0.0.1
+
+        cd "$CURRENT_DIR"
+
+  server:dev:
+    desc: task server:dev
+    cmds:
+      - task: get:pepper
+      - |
+        cd {{.TASKFILE_DIR}}/echo
+        air -c .air.toml -- --db={{.TASKFILE_DIR}}/sqlite/db.sqlite --salt=$(date +'%s') --cert=certs/cert.pem --cert-key=certs/key.pem
+
+  server:build:
+    desc: task server:build
+    cmds:
+      - task: get:pepper
+      - task: fix:prettier
+      - task: fix:template
+      - task: db:generate
+      - |
+        ### --- remove sourcemap requirement --- ###
+        sed -E -i -z -e 's,(.*)\n//# sourceMappingURL.*,\1,' {{.TASKFILE_DIR}}/echo/static/js/unpoly.min.js
+
+        cd {{.TASKFILE_DIR}}/echo
+        go build -ldflags="-s -w" -o {{.TASKFILE_DIR}}/echo/tmp/server {{.TASKFILE_DIR}}/echo
+
+  server:test:
+    desc: task server:test
+    cmds:
+      - task: get:pepper
+      - |
+        cd {{.TASKFILE_DIR}}/echo
+        echo 'TODO :: task server:test'

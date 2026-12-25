@@ -24,6 +24,8 @@
 				"*.egg-info",
 
 				"sqlite",
+				"echo",
+				"pepper-generator",
 			],
 			"follow_symlinks": true,
 		},
@@ -32,6 +34,18 @@
 			"name": "sqlite",
 			"folder_exclude_patterns": [],
 			"file_exclude_patterns": ["*.sqlite"],
+			"follow_symlinks": true,
+		},
+		{
+			"path": "echo",
+			"name": "echo",
+			"folder_exclude_patterns": ["node_modules", "certs", "tmp"],
+			"follow_symlinks": true,
+		},
+		{
+			"path": "pepper-generator",
+			"name": "pepper-generator",
+			"folder_exclude_patterns": ["tmp"],
 			"follow_symlinks": true,
 		},
 	],
@@ -56,9 +70,61 @@
 		},
 
 		"LSP": {
+			/* golangci-lint-langserver */
+			"golangci-lint-langserver": {
+				"enabled": true,
+				"initialization_options": {
+					"command": ["golangci-lint", "run", "--config", "${project_path}/echo/.golangci.yml", "--output.json.path=stdout", "--show-stats=false", "--issues-exit-code=1", "--fix"],
+				},
+			},
+
+			/* LSP-gopls */
+			"LSP-gopls": {
+				"enabled": true,
+				"settings": {
+					"gopls.gofumpt": true,
+					"gopls.directoryFilters": [
+						"-**/node_modules",
+						"-**/vendor",
+						"-**/.venv",
+						"-${project_path}",
+						"-${project_path}/sqlite",
+						"+${project_path}/echo",
+						"-${project_path}/echo/certs",
+						"-${project_path}/echo/tmp",
+						"+${project_path}/pepper-generator",
+						"-${project_path}/pepper-generator/tmp",
+					],
+					// "gopls.env": {
+					// 	"GOPATH": "${project_path}",
+					// },
+				},
+			},
+
+			/* LSP-tailwindcss */
+			"LSP-tailwindcss": {
+				"enabled": true,
+				"settings": {
+					"tailwindCSS.emmetCompletions": true,
+					"tailwindCSS.classAttributes": ["class"],
+				},
+				"selector": "source.css | source.css.tailwind | text.html.basic",
+			},
 		},
 
 		"project_syntaxes": [
+			{
+				"syntax": "Go/HTML (Go)",
+				"rules": [
+					{ "globmatch": "**/*.html" },
+				],
+			},
+			{
+				"syntax": "Tailwind CSS/Tailwind CSS",
+				"rules": [
+					{ "globmatch": "**/*.css" },
+				],
+			},
 		],
 	},
 

@@ -1,0 +1,10 @@
+/**
+ * last_checked: 0
+ * binary_version: v0.0.0
+ */
+
+@import "tailwindcss";
+@plugin "@tailwindcss/forms" {
+	strategy: "class";
+}
+@plugin "@tailwindcss/typography";
