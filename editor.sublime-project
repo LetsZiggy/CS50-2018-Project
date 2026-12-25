@@ -22,7 +22,16 @@
 				"__pycache__",
 				".ruff_cache",
 				"*.egg-info",
+
+				"sqlite",
 			],
+			"follow_symlinks": true,
+		},
+		{
+			"path": "sqlite",
+			"name": "sqlite",
+			"folder_exclude_patterns": [],
+			"file_exclude_patterns": ["*.sqlite"],
 			"follow_symlinks": true,
 		},
 	],

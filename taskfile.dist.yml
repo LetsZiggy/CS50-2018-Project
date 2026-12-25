@@ -17,3 +17,130 @@ tasks:
           pnpm dlx prettier --config {{.TASKFILE_DIR}}/prettier.config.js --ignore-path {{.TASKFILE_DIR}}/.prettierignore --write {{.CLI_ARGS}}
         fi
         cd "$CURRENT_DIR"
+
+  db:init:
+    desc: task db:init
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}
+
+        ### --- command check --- ###
+        command -v sqlite >/dev/null 2>&1     \
+        || command -v sqlite3 >/dev/null 2>&1 \
+        || { echo >&2 "sqlite not installed"; exit 1; }
+
+        ### --- create sqlite --- ###
+        if ! [ -d '{{.TASKFILE_DIR}}/sqlite' ]; then mkdir -p '{{.TASKFILE_DIR}}/sqlite'; fi
+        if ! [ -d '{{.TASKFILE_DIR}}/echo' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo'; fi
+        if ! [ -d '{{.TASKFILE_DIR}}/echo/sql' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo/sql'; fi
+        if ! [ -d '{{.TASKFILE_DIR}}/echo/sql/queries' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo/sql/queries'; fi
+        if ! [ -d '{{.TASKFILE_DIR}}/echo/sql/migrations' ]; then mkdir -p '{{.TASKFILE_DIR}}/echo/sql/migrations'; fi
+        if ! [ -f '{{.TASKFILE_DIR}}/echo/sql/init.sql' ]; then
+          touch {{.TASKFILE_DIR}}/echo/sql/init.sql
+        fi
+        echo -e 'PRAGMA foreign_keys = ON;' > {{.TASKFILE_DIR}}/echo/sql/init.sql
+        sqlite3 {{.TASKFILE_DIR}}/sqlite/db.sqlite < {{.TASKFILE_DIR}}/echo/sql/init.sql
+
+        cd "$CURRENT_DIR"
+
+  db:up:
+    desc: task migrate:up -- [<"one"|VERSION>?]
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}/echo/sql/migrations
+        if [ -z '{{.CLI_ARGS}}' ]; then
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose up
+        elif [[ '{{.CLI_ARGS}}' == 'one' ]]; then
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose up-by-one
+        else
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose up-to '{{.CLI_ARGS}}'
+        fi
+        cd "$CURRENT_DIR"
+
+  db:down:
+    desc: task migrate:down -- [<"reset"|VERSION>?]
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}/echo/sql/migrations
+        if [ -z '{{.CLI_ARGS}}' ]; then
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose down
+        elif [[ '{{.CLI_ARGS}}' == 'reset' ]]; then
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose reset
+        else
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose down-to '{{.CLI_ARGS}}'
+        fi
+        cd "$CURRENT_DIR"
+
+  db:goose:
+    desc: task migrate:goose -- ["create"|"fix"|"redo"|"status"|"version"]
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}/echo/sql/migrations
+        if [[ '{{.CLI_ARGS}}' == 'create'* ]]; then
+          ARGS=({{.CLI_ARGS}})
+          SUBCOMMAND="${ARGS[0]}"
+          FILENAME="${ARGS[1]}"
+          FILETYPE="${ARGS[2]}"
+          if [ -z "$FILENAME" -o -z "$FILETYPE" ]; then
+            echo 'task migrate:goose -- create <FILENAME> <FILETYPE>'
+          else
+            GOOSE_DRIVER=sqlite3                                        \
+            GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+            GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+            goose "$SUBCOMMAND" "$FILENAME" "$FILETYPE"
+          fi
+        elif [[ '{{.CLI_ARGS}}' == 'fix' ]]; then
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose fix
+        elif [[ '{{.CLI_ARGS}}' == 'redo' ]]; then
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose redo
+        elif [[ '{{.CLI_ARGS}}' == 'status' ]]; then
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose status
+        elif [[ '{{.CLI_ARGS}}' == 'version' ]]; then
+          GOOSE_DRIVER=sqlite3                                        \
+          GOOSE_DBSTRING={{.TASKFILE_DIR}}/sqlite/db.sqlite         \
+          GOOSE_MIGRATION_DIR={{.TASKFILE_DIR}}/echo/sql/migrations \
+          goose version
+        else
+          echo 'expected arg not found; only ["create"|"fix"|"redo"|"status"|"version"] accepted'
+        fi
+        cd "$CURRENT_DIR"
+
+  db:generate:
+    desc: task db:generate
+    cmds:
+      - |
+        CURRENT_DIR=$(pwd)
+        cd {{.TASKFILE_DIR}}/echo
+        sqlc generate
+        cd "$CURRENT_DIR"
